@@ -3,6 +3,10 @@ plugins {
     id "org.jetbrains.kotlin.android"
 }
 
+def keyProps = new Properties()
+def keyFile = rootProject.file("keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
 android {
     namespace "ai.venice.tracker"
     compileSdk 35
@@ -15,10 +19,22 @@ android {
         versionName "1.2"
     }
 
+    signingConfigs {
+        release {
+            if (keyFile.exists() && keyProps.storeFile) {
+                storeFile rootProject.file(keyProps.storeFile)
+                storePassword keyProps.storePassword
+                keyAlias keyProps.keyAlias
+                keyPassword keyProps.keyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            signingConfig keyFile.exists() && keyProps.storeFile ? signingConfigs.release : signingConfigs.debug
         }
     }
 

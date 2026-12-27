@@ -10,3 +10,6 @@ android/app/build/
 android/local.properties
 android/.idea/
 *.apk
+keystore.properties
+*.jks
+*.keystore
