@@ -1,10 +1,15 @@
-﻿/* No-install agent. GPS in, pings out, queue on failure. */
+/* No-install agent. GPS in, pings out, queue on failure. */
 
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
-const token = qs.get('t') || localStorage.getItem('trk.t');
+const tParam = qs.get('t');
+if (tParam) {
+  localStorage.setItem('trk.t', tParam);
+  history.replaceState({}, '', location.pathname);
+}
+const token = tParam || localStorage.getItem('trk.t');
 
-const GOOD = 50, OK = 500, HOLD_MS = 120000;
+const GOOD = 50, OK = 500, HOLD_MS = 120000, MAX_QUEUE = 500;
 let watchId = null;
 let timer = null;
 let wake = null;
@@ -37,6 +42,29 @@ function luhn(n) {
   return n.length === 15 && sum % 10 === 0;
 }
 
+function checkDigit(first14) {
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    let d = Number(first14[i]);
+    if (i % 2 === 1) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+  }
+  return (10 - (sum % 10)) % 10;
+}
+
+function completeImei(raw) {
+  const d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 15) return luhn(d) ? d : null;
+  if (d.length === 14) {
+    const full = d + checkDigit(d);
+    return luhn(full) ? full : null;
+  }
+  return null;
+}
+
 function dist(a, b, c, d) {
   const R = 6371000;
   const r = Math.PI / 180;
@@ -64,7 +92,7 @@ function queue() {
   }
 }
 function saveQueue(q) {
-  localStorage.setItem('trk.q', JSON.stringify(q.slice(-500)));
+  localStorage.setItem('trk.q', JSON.stringify(q.slice(-MAX_QUEUE)));
 }
 
 async function post(p) {
@@ -132,9 +160,13 @@ function onErr(e) {
 }
 
 async function start() {
-  const imei = $('#imei').value.replace(/\D/g, '');
-  if (imei && !luhn(imei)) return say('<b class="err">IMEI fails the check digit</b>, re-read it', 'err');
-  if (imei) localStorage.setItem('trk.imei', imei);
+  const rawImei = $('#imei').value.replace(/\D/g, '');
+  const imei = rawImei ? completeImei(rawImei) : '';
+  if (rawImei && !imei) return say('<b class="err">IMEI fails the check digit</b>, re-read it', 'err');
+  if (imei) {
+    $('#imei').value = imei;
+    localStorage.setItem('trk.imei', imei);
+  }
 
   running = true;
   $('#go').textContent = 'Stop';

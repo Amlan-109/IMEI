@@ -27,6 +27,7 @@ test('a long stop splits trips, a short one does not', () => {
     at(20000, 0, 0.001, { speed: 0 }),
     at(400000, 0, 0.001, { speed: 0 }),
     at(410000, 0, 0.002),
+    at(420000, 0, 0.003),
   ];
   const trips = segment(long);
   assert.equal(trips.length, 2);
