@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IMEI Tracker</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside id="side">
+  <h1>Tracker</h1>
+
+  <div class="card">
+    <input id="label" placeholder="label (e.g. van 2)">
+    <input id="imei" placeholder="IMEI, dial *#06#" inputmode="numeric" maxlength="20">
+    <input id="msisdn" placeholder="+1555… (optional, network path)">
+    <button id="add">Add device</button>
+    <p id="addmsg" class="msg"></p>
+  </div>
+
+  <div id="list" class="list"></div>
+
+  <div class="card">
+    <h2>Selected</h2>
+    <button id="netfix" class="sec">Network fix</button>
+    <a id="history" class="link" href="#">Trip history</a>
+    <a id="export" class="link" href="#">Export CSV</a>
+    <p id="netmsg" class="msg"></p>
+  </div>
+
+  <div class="card">
+    <h2>Fence</h2>
+    <p class="hint">Click the map to drop the centre, then set a radius.</p>
+    <input id="fname" placeholder="name">
+    <input id="fradius" type="number" value="300" min="50" step="50">
+    <button id="fadd" class="sec">Arm fence</button>
+  </div>
+
+  <div class="card">
+    <h2>Session</h2>
+    <div id="events" class="events"></div>
+  </div>
+</aside>
+
+<main id="map"></main>
+<div id="hud" class="hud">no device selected</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/app.js" defer></script>
+</body>
+</html>

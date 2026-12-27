@@ -1,0 +1,18 @@
+# Starter TAC table. Only the first 8 digits matter. Replace with the Osmocom
+# dump (docs/ACCURACY.md) for full coverage; a wrong row only mislabels the
+# brand, never the position.
+49015420,Nokia,3110
+35391805,Apple,iPhone
+35391910,Apple,iPhone
+35664606,Samsung,Galaxy S series
+35721908,Samsung,Galaxy A series
+86123403,Xiaomi,Redmi series
+86867803,Xiaomi,Mi series
+35156707,Google,Pixel
+35503909,OnePlus,OnePlus series
+86123404,Huawei,P series
+35332308,Sony,Xperia series
+35463608,Motorola,Moto G
+35244807,LG,generic
+86934503,Oppo,A series
+86761803,Vivo,V series

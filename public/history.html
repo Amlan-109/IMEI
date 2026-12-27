@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trip history</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background: #0e1116;
+    color: #d8dee9;
+  }
+  #side { width: 320px; flex: 0 0 320px; padding: 14px; background: #141922; border-right: 1px solid #222a36; overflow-y: auto; }
+  h1 { font-size: 14px; margin: 0 0 4px; color: #8fb8ff; text-transform: uppercase; letter-spacing: .05em; }
+  .back { font-size: 11px; color: #6fa8ff; }
+  label { display: block; font-size: 11px; color: #7b8698; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .06em; }
+  input, select { width: 100%; padding: 7px 9px; background: #0e1319; color: #d8dee9; border: 1px solid #2a3648; border-radius: 6px; font: inherit; }
+  button { padding: 8px 12px; border: 0; border-radius: 6px; background: #2f6fd0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button.sec { background: #2a3648; color: #c2cbd8; }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; gap: 6px; margin-top: 10px; }
+  .row > * { flex: 1; }
+  .trip { background: #1a212c; border: 1px solid #253040; border-radius: 8px; padding: 8px 10px; margin-top: 6px; cursor: pointer; }
+  .trip.on { border-color: #2f6fd0; background: #1d2a3d; }
+  .trip b { display: block; color: #e6ecf5; font-size: 12px; }
+  .trip small { color: #7b8698; font-size: 11px; }
+  .stats { font-family: ui-monospace, monospace; font-size: 11px; color: #9fb0c6; margin-top: 10px; }
+  #map { flex: 1; background: #0b0e13; }
+  .player {
+    position: absolute; bottom: 16px; left: 336px; right: 16px; z-index: 500;
+    background: #141922f2; border: 1px solid #253040; border-radius: 9px; padding: 10px 12px;
+    display: flex; gap: 10px; align-items: center;
+  }
+  .player input[type=range] { flex: 1; padding: 0; }
+  .player .t { font-family: ui-monospace, monospace; font-size: 11px; color: #9fb0c6; min-width: 92px; }
+  .leaflet-container { background: #0b0e13; }
+  .msg { font-size: 11px; color: #e08a6a; min-height: 14px; }
+</style>
+</head>
+<body>
+<aside id="side">
+  <h1>Trip history</h1>
+  <a class="back" id="back" href="#">back to live</a>
+
+  <label for="from">From</label>
+  <input id="from" type="date">
+  <label for="to">To</label>
+  <input id="to" type="date">
+  <div class="row">
+    <button id="load">Load</button>
+  </div>
+  <p id="msg" class="msg"></p>
+
+  <div id="trips"></div>
+  <div id="stats" class="stats"></div>
+</aside>
+
+<main id="map"></main>
+
+<div class="player" id="player" hidden>
+  <button id="play" class="sec">Play</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0">
+  <span class="t" id="clock">--:--</span>
+  <select id="rate" style="width:auto">
+    <option value="1">1x</option>
+    <option value="5">5x</option>
+    <option value="20" selected>20x</option>
+    <option value="60">60x</option>
+  </select>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/history.js" defer></script>
+</body>
+</html>

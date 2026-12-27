@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tracker Agent</string>
+
+    <!-- Shown in the second, background location dialog on Android 11+. -->
+    <string name="bg_rationale">Recording continues while the screen is off, because a tracked device is normally carried in a pocket or vehicle. Without this, most of the route is missed.</string>
+
+    <!-- Ongoing notification for the foreground service. -->
+    <string name="notif_title">Tracker active</string>
+    <string name="notif_text">Recording location for your server</string>
+
+    <string name="perm_denied">Location permission is required to record a route.</string>
+    <string name="imei_unavailable">No IMEI access on this build. Dial *#06# and paste it.</string>
+</resources>
