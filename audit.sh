@@ -11,9 +11,11 @@ echo "== 1. imei-flow.test.js is not a tautology =="
 has test/imei-flow.test.js 'completeImei' "test exercises completeImei"
 not test/imei-flow.test.js "typeof 'invalid'" "typeof-'invalid' assertion gone"
 
-echo "== 2. CI stops regenerating the wrapper =="
+echo "== 2. CI uses the committed wrapper =="
 not .github/workflows/ci.yml 'gradle wrapper' "wrapper step removed"
-has .github/workflows/ci.yml 'gradle-version' "setup-gradle pins a version"
+has .github/workflows/ci.yml 'working-directory: android' "gradle runs in android/"
+has .github/workflows/ci.yml 'setup-java' "JDK provisioned"
+has android/gradle/wrapper/gradle-wrapper.properties 'gradle-8\.7-bin\.zip' "wrapper still pins 8.7"
 
 echo "== 3. locate returns coordinates when the fix is held =="
 has app.js 'held: true' "held branch returns a ping"
