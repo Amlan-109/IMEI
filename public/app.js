@@ -12,7 +12,7 @@ localStorage.setItem('dash.k', k);
 const api = (p, opt = {}) =>
   fetch(p, { ...opt, headers: { 'x-dash': k, 'content-type': 'application/json', ...(opt.headers || {}) } });
 
-const map = L.map('map', { zoomControl: true }).setView([48.85, 2.35], 5);
+const map = L.map('map', { zoomControl: true, worldCopyJump: true }).setView([20, 0], 2);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_2nve_1_afe1da6ca18e958f7724fb54', {
   maxZoom: 19,
   attribution: '&copy; OpenStreetMap &copy; CARTO',
@@ -52,7 +52,7 @@ async function loadList() {
     const s = document.createElement('small');
     s.textContent =
       [d.brand, d.model].filter(Boolean).join(' ') +
-      (d.last ? ' Â· ' + fmt(d.last.ts) + ' Â· ' + (d.last.acc ? Math.round(d.last.acc) + 'm' : '?') : ' Â· never seen');
+      (d.last ? ' · ' + fmt(d.last.ts) + ' · ' + (d.last.acc ? Math.round(d.last.acc) + 'm' : '?') : ' · never seen');
     el.append(b, s);
     el.onclick = () => select(d.id);
     box.appendChild(el);
@@ -100,9 +100,8 @@ async function select(id) {
   if (r.ok) {
     const rows = await r.json();
     for (const p of rows) push(p, false);
-    const last = rows[rows.length - 1];
-    if (last) {
-      map.setView([last.lat, last.lon], 16);
+    if (rows.length) {
+      map.fitBounds(L.latLngBounds(rows.map((p) => [p.lat, p.lon])).pad(0.2), { maxZoom: 16 });
       follow = true;
     }
   }
@@ -128,8 +127,9 @@ function push(p, live) {
   if (live) {
     dot.setLatLng([p.lat, p.lon]);
     ring.setLatLng([p.lat, p.lon]).setRadius(acc);
-    if (follow) map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15));
-    hud.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} Â· Â±${Math.round(acc)}m Â· ${p.src} Â· ${p.batt ?? '?'}%`;
+    ring.setStyle(p.src === 'net' ? { dashArray: '4 6', opacity: 0.45 } : { dashArray: null, opacity: 1 });
+    if (follow) map.setView([p.lat, p.lon], p.src === 'net' ? Math.min(map.getZoom(), 10) : Math.max(map.getZoom(), 15));
+    hud.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${Math.round(acc)}m · ${p.src} · ${p.batt ?? '?'}%`;
     loadList();
   }
 }
@@ -147,7 +147,7 @@ $('#netfix').onclick = async () => {
   const j = await r.json();
   btn.disabled = false;
   if (!r.ok) return ($('#netmsg').textContent = j.error || 'failed');
-  $('#netmsg').textContent = `cell fix Â±${Math.round(j.acc)}m in ${j.ms}ms${j.cached ? ' (cached cell)' : ''}`;
+  $('#netmsg').textContent = `cell fix ±${Math.round(j.acc)}m in ${j.ms}ms${j.cached ? ' (cached cell)' : ''}`;
   push(j, true);
   map.setView([j.lat, j.lon], 14);
 };
@@ -187,7 +187,7 @@ $('#fadd').onclick = async () => {
 
 function drawFence(f) {
   L.circle([f.lat, f.lon], { radius: f.radius_m, color: '#e0a030', fillOpacity: 0.05 })
-    .bindTooltip(f.name + ' Â· ' + f.radius_m + 'm')
+    .bindTooltip(f.name + ' · ' + f.radius_m + 'm')
     .addTo(fenceLayer);
 }
 
@@ -197,7 +197,7 @@ async function loadEvents() {
   const r = await api(`/api/devices/${selected}/events`);
   if (!r.ok) return;
   $('#events').innerHTML = '';
-  for (const e of await r.json()) addEvent(`${e.kind} ${e.body ? e.body.replace(/[{}"]/g, '').slice(0, 40) : ''}`);
+  for (const e of await r.json()) addEvent(`${e.kind} ${e.body ? e.body.replace(/[{}\"]/g, '').slice(0, 40) : ''}`);
 }
 
 function addEvent(t) {
@@ -212,5 +212,3 @@ function addEvent(t) {
   if (saved) select(saved);
   setInterval(loadList, 15000);
 })();
-
-

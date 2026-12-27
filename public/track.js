@@ -4,14 +4,18 @@ const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const token = qs.get('t') || localStorage.getItem('trk.t');
 
+const GOOD = 50, OK = 500, HOLD_MS = 120000;
 let watchId = null;
 let timer = null;
 let wake = null;
 let buf = [];
 let lastSent = 0;
+let lastGood = 0;
 let last = null;
 let batt = null;
 let running = false;
+
+const classify = (a) => (!a ? 'net' : a <= GOOD ? 'gps' : a <= OK ? 'fused' : 'net');
 
 function say(html, cls) {
   $('#state').innerHTML = html;
@@ -88,14 +92,16 @@ async function flush() {
 
 function onFix(pos) {
   const c = pos.coords;
-  const acc = c.accuracy;
+  const acc = c.accuracy ?? 99999;
+  const src = classify(acc);
 
-  if (acc && acc > 120 && buf.length && Date.now() - lastSent < 60000) {
-    say(`<b class="warn">weak fix</b> Â±${Math.round(acc)}m, holding`, 'warn');
+  if (src === 'net' && Date.now() - lastGood < HOLD_MS) {
+    say(`<b class="warn">weak fix</b> ±${Math.round(acc)}m, holding`, 'warn');
     return;
   }
+  if (src === 'gps') lastGood = Date.now();
+  if (src !== 'gps') buf.length = 0;
 
-  if (acc > 120) buf.length = 0
   buf.push({ lat: c.latitude, lon: c.longitude, acc, ts: Date.now() });
   if (buf.length > 3) buf.shift();
 
@@ -104,8 +110,8 @@ function onFix(pos) {
   const due = Date.now() - lastSent > 10000;
 
   say(
-    `<b class="live">live</b> Â±${Math.round(acc || 0)}m Â· ${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}<br>` +
-      `battery ${batt ?? '?'}% Â· queued ${queue().length}`,
+    `<b class="live">live</b> ±${Math.round(acc || 0)}m · ${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}<br>` +
+      `battery ${batt ?? '?'}% · queued ${queue().length}`,
     'live'
   );
 
@@ -113,7 +119,7 @@ function onFix(pos) {
 
   lastSent = Date.now();
   last = f;
-  const payload = { ...f, speed: c.speed, ts: Date.now(), src: 'gps' };
+  const payload = { ...f, speed: c.speed, ts: Date.now(), src };
   post(payload).catch(() => {
     const q = queue();
     q.push(payload);
@@ -177,5 +183,3 @@ window.addEventListener('online', flush);
 const saved = localStorage.getItem('trk.imei');
 if (saved) $('#imei').value = saved;
 if (!token) say('<b class="err">no token in the URL</b>, reopen the link the dashboard gave you', 'err');
-
-

@@ -174,6 +174,13 @@ app.post('/api/ingest', (req, res) => {
   const ts = Number.isFinite(Number(b.ts)) && Math.abs(Date.now() - Number(b.ts)) < 86400000 ? Number(b.ts) : Date.now();
   const cell = b.cell ? JSON.stringify(b.cell).slice(0, 500) : null;
 
+  if (src === 'net') {
+    const recent = db
+      .prepare("SELECT 1 FROM pings WHERE device_id = ? AND src IN ('gps','fused') AND ts > ? LIMIT 1")
+      .get(dev.id, Date.now() - 120000);
+    if (recent) return res.json({ ok: true, held: 'weak fix while a good one is fresh' });
+  }
+
   const r = db
     .prepare('INSERT INTO pings (device_id, ts, lat, lon, acc, speed, batt, src, cell) VALUES (?,?,?,?,?,?,?,?,?)')
     .run(dev.id, ts, lat, lon, acc, speed, batt, src, cell);
@@ -294,4 +301,3 @@ server.listen(PORT, () => {
   console.log(`  netlocate:  hlr=${s.hlr}${s.hlrReady ? '' : ' (no key)'} cell=${s.cell}${s.cellReady ? '' : ' (no key)'}`);
   console.log(`  retention:  ${process.env.RETENTION_DAYS || 60} days\n`);
 });
-
