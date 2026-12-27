@@ -1,43 +1,35 @@
 # Free deployment
 
-The phone must reach the server over the public internet. In order of pain:
+## Cloudflare quick tunnel
 
-## 1. Cloudflare quick tunnel (five minutes, free, no account)
-
-```bash
+```
 npm start
 cloudflared tunnel --url http://localhost:3000
 ```
 
-Cloudflare prints an `https://something.trycloudflare.com` URL. HTTPS matters:
-geolocation and wake lock both require a secure origin.
+The hostname changes on every restart, so re-copy agent links. Fine for testing,
+poor for anything long-lived.
 
-The hostname changes every restart. Re-copy the agent link each time. The laptop
-must stay awake, so this is a test setup.
+## Small VM
 
-## 2. Free-tier VM (permanent, still free)
+1. Node 22.13 or newer.
+2. `git clone`, `npm ci`, `.env` with a real `DASH_TOKEN`.
+3. Run behind Caddy or nginx for TLS. Both are one-line configs.
+4. `systemd` unit with `Restart=always`, `EnvironmentFile=/srv/imei/.env`.
 
-Oracle Cloud Always Free gives an ARM instance with no expiry. Run the app there
-behind Caddy:
+Bind nothing public except the proxy. The app listens on all interfaces by
+default, so firewall `3000` off if the proxy is on the same host.
+
+## Docker
 
 ```
-tracker.example.com {
-  reverse_proxy 127.0.0.1:3000
-}
+cp .env.example .env      # set DASH_TOKEN
+docker compose up -d
 ```
 
-Caddy fetches the certificate itself. systemd the node process so it survives
-reboot. Render and Fly have free tiers but ephemeral disks, so back up
-`tracker.db` or move to a volume.
+Data lands in the `tracker-data` volume. The container runs unprivileged.
 
-## 3. Home server plus named tunnel
+## Retention
 
-A Pi on your own network with a named Cloudflare tunnel or Tailscale Funnel.
-Free, permanent, data stays home.
-
-## Hardening once public
-
-- `DASH_TOKEN` long and random, never reused
-- Cloudflare Access in front of `/?k=` if you want a login
-- `RETENTION_DAYS` down to 30
-- Cron a backup of `tracker.db`
+`RETENTION_DAYS` defaults to 60. Pruning runs every 6 hours and checkpoints the
+WAL. Set it lower on a tiny disk.

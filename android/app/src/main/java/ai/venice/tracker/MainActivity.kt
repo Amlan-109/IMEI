@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -24,6 +25,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
 
         val pad = (16 * resources.displayMetrics.density).toInt()
         val root = LinearLayout(this).apply {
@@ -34,21 +36,24 @@ class MainActivity : AppCompatActivity() {
         status = TextView(this).apply { text = "idle" }
         baseUrl = EditText(this).apply {
             hint = "https://your-host.example"
-            setText(prefs().getString("base", ""))
+            setText(Prefs.base(this@MainActivity) ?: "")
+            inputType = InputType.TYPE_TEXT_VARIATION_URI
         }
         tokenField = EditText(this).apply {
             hint = "device token"
-            setText(prefs().getString("token", ""))
+            setText(Prefs.token(this@MainActivity) ?: "")
         }
         imeiField = EditText(this).apply {
             hint = "IMEI, dial *#06#"
-            setText(prefs().getString("imei", ""))
+            setText(Prefs.imei(this@MainActivity) ?: "")
             inputType = InputType.TYPE_CLASS_NUMBER
         }
 
         val detected = detectImei()
+        if (detected != null && imeiField.text.isNullOrBlank()) imeiField.setText(detected)
+
         val note = TextView(this).apply {
-            text = if (detected != null) "IMEI readable on this build: $detected"
+            text = if (detected != null) getString(R.string.imei_detected, detected)
             else getString(R.string.imei_unavailable)
         }
 
@@ -81,17 +86,15 @@ class MainActivity : AppCompatActivity() {
         intent?.data?.getQueryParameter("t")?.let { tokenField.setText(it) }
     }
 
-    private fun prefs() = getSharedPreferences("tracker", MODE_PRIVATE)
-
     /**
-     * IMEI needs READ_PRIVILEGED_PHONE_STATE (system app) or carrier privileges.
-     * Plain READ_PHONE_STATE returns null on Android 10 and later, hence the
-     * Android ID fallback plus a prompt for the real one.
+     * IMEI needs READ_PHONE_STATE at minimum, and returns null on Android 10+
+     * without carrier privileges. The dialog is the fallback either way.
      */
     private fun detectImei(): String? = try {
         val tm = getSystemService(TelephonyManager::class.java)
         @Suppress("DEPRECATION", "HardwareIds")
-        if (Build.VERSION.SDK_INT >= 29) tm.imei else tm.deviceId
+        val raw = if (Build.VERSION.SDK_INT >= 29) tm.imei else tm.deviceId
+        raw?.let { Imei.complete(it) }
     } catch (e: SecurityException) {
         null
     }
@@ -100,7 +103,8 @@ class MainActivity : AppCompatActivity() {
     private fun askForegroundPermissions() {
         val wanted = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.READ_PHONE_STATE
         )
         if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
 
@@ -109,6 +113,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (missing.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, missing.toTypedArray(), REQ_FG)
+        } else {
+            askBackground()
         }
     }
 
@@ -128,13 +134,14 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(code: Int, perms: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, perms, results)
         if (code == REQ_FG) {
-            if (results.all { it == PackageManager.PERMISSION_GRANTED }) askBackground()
+            val locationOk = results.all { it == PackageManager.PERMISSION_GRANTED }
+            if (locationOk) askBackground()
             else status.text = getString(R.string.perm_denied)
         }
         if (code == REQ_BG && results.isNotEmpty() &&
             results[0] != PackageManager.PERMISSION_GRANTED
         ) {
-            status.text = "Background denied. Tracking stops when the screen locks."
+            status.text = getString(R.string.bg_denied)
         }
     }
 
@@ -142,24 +149,32 @@ class MainActivity : AppCompatActivity() {
         val base = baseUrl.text.toString().trim().trimEnd('/')
         val token = tokenField.text.toString().trim()
         if (base.isEmpty() || token.isEmpty()) {
-            status.text = "server and token required"
+            status.text = getString(R.string.need_server)
             return
         }
-        prefs().edit()
-            .putString("base", base)
-            .putString("token", token)
-            .putString("imei", imeiField.text.toString().trim())
-            .apply()
+        if (!base.startsWith("http://") && !base.startsWith("https://")) {
+            status.text = getString(R.string.need_scheme)
+            return
+        }
+
+        val rawImei = imeiField.text.toString().trim()
+        val imei = if (rawImei.isEmpty()) "" else Imei.complete(rawImei) ?: run {
+            status.text = getString(R.string.imei_bad)
+            return
+        }
+        if (imei.isNotEmpty()) imeiField.setText(imei)
+
+        Prefs.save(this, base, token, imei)
 
         ContextCompat.startForegroundService(
             this,
             Intent(this, TrackerService::class.java).apply {
                 putExtra("base", base)
                 putExtra("token", token)
-                putExtra("imei", imeiField.text.toString().trim())
+                putExtra("imei", imei)
             }
         )
-        status.text = "running"
+        status.text = getString(R.string.running)
     }
 
     companion object {

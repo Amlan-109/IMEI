@@ -1,38 +1,41 @@
 # Accuracy
 
-## Device path
+## What the agents do
 
-| Condition | Typical error | Notes |
+| Step | Web agent | Android agent |
 | --- | --- | --- |
-| Outdoors, clear sky | 5-20 m | 95%+ of fixes inside 25 m |
-| Outdoors, urban canyon | 20-60 m | multipath, still usable |
-| Indoors, near window | 40-150 m | WiFi assist helps |
-| Indoors, deep | 150-800 m | cell and IP fallback |
+| Reject fixes over 120 m | yes, once a fix is held | yes |
+| Per-axis median of last 3 | yes | yes |
+| Scatter over 150 m sends newest | yes | yes |
+| Minimum 10 s between sends | yes | yes |
+| Skip when under 25 m in 60 s | yes | yes |
+| Hold weak fix while a good one is under 2 min | yes | server side |
+| Offline queue | localStorage | file, survives reboot |
 
-You asked for 80-85%. The pipeline reaches that by refusing to send garbage:
+Accuracy is sent with every ping and stored, so the map draws a real circle
+rather than a fake point.
 
-1. `enableHighAccuracy: true` and `maximumAge: 0` on every request
-2. Fixes worse than 120 m are dropped while a better one is in hand
-3. Position is the median of the last three accepted fixes
-4. If those three spread past 150 m the newest wins instead, so a mover does not lag
-5. Pings go at most every 10 s, or on 25 m of movement after a minute of stillness
-6. Accuracy is stored per ping and drawn as a circle
+## What the server does
 
-The same logic is in the Android service.
+- Classifies `acc > 500 m` as weak regardless of the reported source.
+- Holds a weak fix while a `gps` or `fused` fix is under 120 s old.
+- Ignores fixes coarser than a fence's radius when judging that fence.
+- Ignores fixes coarser than 120 m when building trip geometry.
+- Requires 8 m of movement before a hop counts toward trip distance.
 
-## Network path
+## Expected ranges
 
-Cell precision is a different scale. Urban 100-600 m, rural up to 35 km, and the
-stored `acc` is what the provider reports for the cell radius, so the map draws
-a correspondingly large circle. See `docs/NETWORK-LOCATE.md`.
+| Condition | Range |
+| --- | --- |
+| Outdoors, clear sky | 5-20 m |
+| Outdoors, urban | 20-60 m |
+| Indoors near a window | 40-150 m |
+| Deep indoors | 150-800 m |
+| Network path, urban | 100-600 m |
+| Network path, rural | up to 35 km |
 
-## Filling the TAC table
+## TAC coverage
 
-`data/tac.csv` is a stub. The Osmocom database is public:
-
-```bash
-curl -s https://tacdb.osmocom.org/export/tacdb.csv -o data/tac.csv
-```
-
-Keep the first 8 digits and the `tac,brand,model` shape. A wrong row only
-mislabels the brand, never the position.
+`data/tac.csv` is a starter set. Brand and model come from the first 8 digits
+only, and a wrong row can only mislabel, never move, a point. Load a real dump
+with `npm run tac <file>`.

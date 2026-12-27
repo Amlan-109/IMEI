@@ -1,16 +1,31 @@
-﻿/* Dashboard. Leaflet is global. */
+﻿/* Dashboard. Leaflet is global. The token lives in a cookie after first load. */
 
 const $ = (s) => document.querySelector(s);
-const k = new URLSearchParams(location.search).get('k') || localStorage.getItem('dash.k');
-if (!k) {
-  const ask = prompt('Dashboard token');
-  if (ask) localStorage.setItem('dash.k', ask);
-  location.replace('/?k=' + encodeURIComponent(ask || ''));
+const qs = new URLSearchParams(location.search);
+
+let k = qs.get('k') || localStorage.getItem('dash.k') || null;
+if (qs.get('k')) {
+  localStorage.setItem('dash.k', qs.get('k'));
+  history.replaceState({}, '', location.pathname);
 }
-localStorage.setItem('dash.k', k);
 
 const api = (p, opt = {}) =>
-  fetch(p, { ...opt, headers: { 'x-dash': k, 'content-type': 'application/json', ...(opt.headers || {}) } });
+  fetch(p, {
+    credentials: 'same-origin',
+    ...opt,
+    headers: { 'content-type': 'application/json', ...(k ? { 'x-dash': k } : {}), ...(opt.headers || {}) },
+  });
+
+async function boot() {
+  const probe = await api('/api/verify');
+  if (probe.ok) return true;
+  if (probe.status !== 401) return true;
+  const ask = prompt('Dashboard token');
+  if (!ask) return false;
+  k = ask;
+  localStorage.setItem('dash.k', k);
+  return (await api('/api/verify')).ok;
+}
 
 const map = L.map('map', { zoomControl: true, worldCopyJump: true }).setView([20, 0], 2);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_2nve_1_afe1da6ca18e958f7724fb54', {
@@ -51,6 +66,8 @@ async function loadList() {
     b.textContent = d.label;
     const s = document.createElement('small');
     s.textContent =
+      (d.imei || 'no imei') +
+      ' · ' +
       [d.brand, d.model].filter(Boolean).join(' ') +
       (d.last ? ' · ' + fmt(d.last.ts) + ' · ' + (d.last.acc ? Math.round(d.last.acc) + 'm' : '?') : ' · never seen');
     el.append(b, s);
@@ -93,8 +110,8 @@ async function select(id) {
   fenceLayer = L.layerGroup().addTo(map);
   hud.textContent = 'selected, waiting for a fix';
 
-  $('#export').href = `/api/devices/${id}/export.csv?k=${encodeURIComponent(k)}`;
-  $('#history').href = `/history.html?id=${id}&k=${encodeURIComponent(k)}`;
+  $('#export').href = `/api/devices/${id}/export.csv`;
+  $('#history').href = `/history.html?id=${encodeURIComponent(id)}`;
 
   const r = await api(`/api/devices/${id}/pings`);
   if (r.ok) {
@@ -110,7 +127,8 @@ async function select(id) {
   if (g.ok) for (const f of await g.json()) drawFence(f);
   await loadEvents();
 
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?k=${encodeURIComponent(k)}&id=${id}`);
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws?id=${encodeURIComponent(id)}`);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === 'ping') push(m, true);
@@ -124,14 +142,14 @@ async function select(id) {
 function push(p, live) {
   const acc = p.acc || 0;
   trail.addLatLng([p.lat, p.lon]);
-  if (live) {
-    dot.setLatLng([p.lat, p.lon]);
-    ring.setLatLng([p.lat, p.lon]).setRadius(acc);
-    ring.setStyle(p.src === 'net' ? { dashArray: '4 6', opacity: 0.45 } : { dashArray: null, opacity: 1 });
-    if (follow) map.setView([p.lat, p.lon], p.src === 'net' ? Math.min(map.getZoom(), 10) : Math.max(map.getZoom(), 15));
-    hud.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${Math.round(acc)}m · ${p.src} · ${p.batt ?? '?'}%`;
-    loadList();
-  }
+  if (!live) return;
+  dot.setLatLng([p.lat, p.lon]);
+  ring.setLatLng([p.lat, p.lon]).setRadius(acc);
+  const weak = p.src === 'cell' || p.src === 'net';
+  ring.setStyle(weak ? { dashArray: '4 6', opacity: 0.45 } : { dashArray: null, opacity: 1 });
+  if (follow) map.setView([p.lat, p.lon], weak ? Math.min(map.getZoom(), 10) : Math.max(map.getZoom(), 15));
+  hud.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${Math.round(acc)}m · ${p.src} · ${p.batt ?? '?'}%`;
+  loadList();
 }
 
 map.on('dragstart', () => (follow = false));
@@ -187,7 +205,7 @@ $('#fadd').onclick = async () => {
 
 function drawFence(f) {
   L.circle([f.lat, f.lon], { radius: f.radius_m, color: '#e0a030', fillOpacity: 0.05 })
-    .bindTooltip(f.name + ' · ' + f.radius_m + 'm')
+    .bindTooltip(`${f.name} · ${f.radius_m}m · exit at ${Math.round(f.radius_m * (1 + f.hysteresis))}m`)
     .addTo(fenceLayer);
 }
 
@@ -197,7 +215,9 @@ async function loadEvents() {
   const r = await api(`/api/devices/${selected}/events`);
   if (!r.ok) return;
   $('#events').innerHTML = '';
-  for (const e of await r.json()) addEvent(`${e.kind} ${e.body ? e.body.replace(/[{}\"]/g, '').slice(0, 40) : ''}`);
+  for (const e of await r.json()) {
+    addEvent(`${e.kind} ${e.body ? e.body.replace(/[{}\"]/g, '').slice(0, 40) : ''}`);
+  }
 }
 
 function addEvent(t) {
@@ -207,6 +227,7 @@ function addEvent(t) {
 }
 
 (async () => {
+  if (!(await boot())) return ($('#hud').textContent = 'token rejected');
   await loadList();
   const saved = localStorage.getItem('dash.sel');
   if (saved) select(saved);

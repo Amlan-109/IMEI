@@ -1,0 +1,16 @@
+services:
+  tracker:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      DB_FILE: /data/tracker.db
+      TRUST_PROXY: "1"
+    volumes:
+      - tracker-data:/data
+
+volumes:
+  tracker-data:

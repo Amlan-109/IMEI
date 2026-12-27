@@ -10,5 +10,11 @@
     <string name="notif_text">Recording location for your server</string>
 
     <string name="perm_denied">Location permission is required to record a route.</string>
+    <string name="bg_denied">Background denied. Tracking stops when the screen locks.</string>
     <string name="imei_unavailable">No IMEI access on this build. Dial *#06# and paste it.</string>
+    <string name="imei_detected">IMEI read from this device: %1$s</string>
+    <string name="imei_bad">IMEI fails the check digit, re-read the digits.</string>
+    <string name="need_server">server and token required</string>
+    <string name="need_scheme">server needs http:// or https://</string>
+    <string name="running">running</string>
 </resources>

@@ -1,144 +1,76 @@
-﻿/* Trip list, scrubber and replay. */
+﻿/* Trip replay. Token comes from the cookie; ?k= still works. */
 
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
 const id = qs.get('id');
-const k = qs.get('k') || localStorage.getItem('dash.k');
+let k = qs.get('k') || localStorage.getItem('dash.k') || null;
+if (qs.get('k')) {
+  localStorage.setItem('dash.k', qs.get('k'));
+  history.replaceState({}, '', location.pathname + '?id=' + encodeURIComponent(id));
+}
 
-$('#back').href = '/?k=' + encodeURIComponent(k);
+const api = (p) =>
+  fetch(p, { credentials: 'same-origin', headers: k ? { 'x-dash': k } : {} });
 
-const map = L.map('map').setView([48.85, 2.35], 5);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_2nve_1_afe1da6ca18e958f7724fb54', {
+const map = L.map('map', { worldCopyJump: true }).setView([20, 0], 2);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
   maxZoom: 19,
   attribution: '&copy; OpenStreetMap &copy; CARTO',
 }).addTo(map);
 
-const layer = L.layerGroup().addTo(map);
-let points = [];
-let head = null;
+let playLine = null;
+let cursor = 0;
 let playing = false;
-let raf = null;
-let idx = 0;
+let points = [];
 
-const iso = (d) => d.toISOString().slice(0, 10);
-$('#to').value = iso(new Date());
-$('#from').value = iso(new Date(Date.now() - 7 * 86400000));
+const secs = (ms) => (ms / 1000).toFixed(0) + 's';
 
-function colour(speed) {
-  const v = speed ?? 0;
-  if (v < 1.4) return '#6b7280';
-  if (v < 6) return '#3b82f6';
-  if (v < 16) return '#22c55e';
-  if (v < 26) return '#f59e0b';
-  return '#ef4444';
-}
-
-$('#load').onclick = async () => {
-  $('#msg').textContent = '';
-  $('#trips').innerHTML = '';
-  const from = new Date($('#from').value + 'T00:00:00').getTime();
-  const until = new Date($('#to').value + 'T23:59:59').getTime();
-  if (!(from < until)) return ($('#msg').textContent = 'from must be before to');
-
-  const r = await fetch(`/api/devices/${id}/trips?from=${from}&until=${until}`, { headers: { 'x-dash': k } });
-  const j = await r.json();
-  if (!r.ok) return ($('#msg').textContent = j.error || 'failed');
-  if (!j.trips.length) return ($('#msg').textContent = 'no trips in that window');
-
-  for (const t of j.trips) {
+async function loadTrips() {
+  const from = new Date($('#from').value || Date.now() - 86400000).getTime();
+  const until = new Date($('#until').value || Date.now()).getTime();
+  const r = await api(`/api/devices/${id}/trips?from=${from}&until=${until}`);
+  if (!r.ok) return;
+  const { trips } = await r.json();
+  const box = $('#trips');
+  box.innerHTML = '';
+  if (!trips.length) box.innerHTML = '<p class="hint">No trips in that range.</p>';
+  for (const t of trips) {
     const el = document.createElement('div');
-    el.className = 'trip';
+    el.className = 'item';
+    el.innerHTML = '';
     const b = document.createElement('b');
     b.textContent = new Date(t.start).toLocaleString();
     const s = document.createElement('small');
-    s.textContent = `${(t.distance / 1000).toFixed(1)} km Â· ${t.points} fixes Â· max ${(t.maxSpeed * 3.6).toFixed(0)} km/h${t.stopLike ? ' Â· long stop' : ''}`;
+    s.textContent = `${(t.distance / 1000).toFixed(2)} km · ${t.points} points · stopped ${secs(t.stoppedMs)} · max ${(t.maxSpeed * 3.6).toFixed(0)} km/h`;
     el.append(b, s);
-    el.onclick = () => openTrip(t.n, from, until, el);
-    $('#trips').appendChild(el);
+    el.onclick = () => play(t.n, from, until);
+    box.appendChild(el);
   }
-  $('#msg').textContent = `${j.trips.length} trips, ${j.pings} fixes`;
-};
+}
 
-async function openTrip(n, from, until, el) {
-  document.querySelectorAll('.trip').forEach((x) => x.classList.remove('on'));
-  el.classList.add('on');
-
-  const r = await fetch(`/api/devices/${id}/trip/${n}?from=${from}&until=${until}`, { headers: { 'x-dash': k } });
+async function play(n, from, until) {
+  const r = await api(`/api/devices/${id}/trip/${n}?from=${from}&until=${until}`);
   if (!r.ok) return;
-  const t = await r.json();
-
-  layer.clearLayers();
-  points = t.points;
-  idx = 0;
-
-  for (let i = 1; i < points.length; i++) {
-    L.polyline(
-      [[points[i - 1].lat, points[i - 1].lon], [points[i].lat, points[i].lon]],
-      { color: colour(points[i].speed), weight: 3, opacity: 0.85 }
-    ).addTo(layer);
-  }
-  head = L.circleMarker([points[0].lat, points[0].lon], {
-    radius: 7,
-    color: '#fff',
-    fillColor: '#4f9dff',
-    fillOpacity: 1,
-  }).addTo(layer);
-
-  map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { padding: [40, 40] });
-
-  $('#stats').textContent =
-    `${(t.distance / 1000).toFixed(2)} km Â· ${Math.round((t.distance / Math.max(1, (t.end - t.start) / 1000)) * 3.6)} km/h avg Â· ` +
-    `${points.length} fixes Â· ${new Date(t.start).toLocaleTimeString()} to ${new Date(t.end).toLocaleTimeString()}`;
-
-  $('#player').hidden = false;
-  $('#scrub').max = String(points.length - 1);
-  $('#scrub').value = '0';
-  seek(0);
+  const trip = await r.json();
+  points = trip.points;
+  cursor = 0;
+  if (playLine) playLine.remove();
+  playLine = L.polyline([], { color: '#4f9dff', weight: 3 }).addTo(map);
+  map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])).pad(0.2), { maxZoom: 17 });
+  playing = true;
+  step();
 }
-
-function seek(i) {
-  idx = Math.max(0, Math.min(points.length - 1, Math.round(i)));
-  const p = points[idx];
-  if (!p) return;
-  head.setLatLng([p.lat, p.lon]);
-  $('#clock').textContent = new Date(p.ts).toLocaleTimeString();
-  if (!playing) map.panTo([p.lat, p.lon]);
-}
-
-$('#scrub').oninput = (e) => {
-  playing = false;
-  $('#play').textContent = 'Play';
-  cancelAnimationFrame(raf);
-  seek(e.target.value);
-};
-
-$('#play').onclick = () => {
-  playing = !playing;
-  $('#play').textContent = playing ? 'Pause' : 'Play';
-  if (playing) {
-    if (idx >= points.length - 1) seek(0);
-    step();
-  } else {
-    cancelAnimationFrame(raf);
-  }
-};
 
 function step() {
-  if (!playing) return;
-  const rate = Number($('#rate').value);
-  const t0 = points[idx]?.ts ?? 0;
-  const t1 = points[idx + 1]?.ts ?? t0;
-  const gap = Math.min(600, Math.max(16, (t1 - t0) / rate));
-  raf = requestAnimationFrame(() => {
-    seek(idx + 1);
-    if (idx >= points.length - 1) {
-      playing = false;
-      $('#play').textContent = 'Play';
-      return;
-    }
-    setTimeout(step, gap);
-  });
+  if (!playing || cursor >= points.length) return;
+  const p = points[cursor++];
+  playLine.addLatLng([p.lat, p.lon]);
+  $('#hud').textContent = `${new Date(p.ts).toLocaleTimeString()} · ±${Math.round(p.acc || 0)}m · ${p.src}`;
+  setTimeout(step, Math.min(400, Math.max(60, (points[cursor]?.ts ?? p.ts) - p.ts)));
 }
 
-if (!id) $('#msg').textContent = 'no device id in the URL';
+$('#run').onclick = loadTrips;
+$('#pause').onclick = () => (playing = !playing) || (playing && step());
 
+if (!id) $('#hud').textContent = 'no device id';
+else loadTrips();

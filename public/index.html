@@ -2,49 +2,52 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>IMEI Tracker</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <aside id="side">
-  <h1>Tracker</h1>
+  <h1>IMEI Tracker</h1>
 
-  <div class="card">
-    <input id="label" placeholder="label (e.g. van 2)">
-    <input id="imei" placeholder="IMEI, dial *#06#" inputmode="numeric" maxlength="20">
-    <input id="msisdn" placeholder="+1555… (optional, network path)">
+  <section>
+    <input id="label" placeholder="label" maxlength="60">
+    <input id="imei" placeholder="IMEI, 15 digits (optional)" inputmode="numeric" maxlength="20">
+    <input id="msisdn" placeholder="MSISDN, +15551234567 (optional)" inputmode="tel">
     <button id="add">Add device</button>
-    <p id="addmsg" class="msg"></p>
-  </div>
+    <p id="addmsg" class="hint"></p>
+  </section>
 
-  <div id="list" class="list"></div>
+  <section id="list"></section>
 
-  <div class="card">
-    <h2>Selected</h2>
-    <button id="netfix" class="sec">Network fix</button>
-    <a id="history" class="link" href="#">Trip history</a>
-    <a id="export" class="link" href="#">Export CSV</a>
-    <p id="netmsg" class="msg"></p>
-  </div>
+  <section>
+    <button id="netfix">Network locate</button>
+    <p id="netmsg" class="hint"></p>
+  </section>
 
-  <div class="card">
-    <h2>Fence</h2>
-    <p class="hint">Click the map to drop the centre, then set a radius.</p>
-    <input id="fname" placeholder="name">
+  <section>
+    <input id="fname" placeholder="fence name" maxlength="40">
+    <label class="hint" for="fradius">radius, metres</label>
     <input id="fradius" type="number" value="300" min="50" step="50">
-    <button id="fadd" class="sec">Arm fence</button>
-  </div>
+    <button id="fadd">Save fence at map click</button>
+  </section>
 
-  <div class="card">
-    <h2>Session</h2>
-    <div id="events" class="events"></div>
-  </div>
+  <section>
+    <a id="history" href="#">History and trips</a>
+    <a id="export" href="#">Export CSV</a>
+  </section>
+
+  <section>
+    <h2>Events</h2>
+    <div id="events"></div>
+  </section>
 </aside>
 
-<main id="map"></main>
-<div id="hud" class="hud">no device selected</div>
+<main>
+  <div id="map"></div>
+  <div id="hud">pick a device</div>
+</main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/app.js" defer></script>
