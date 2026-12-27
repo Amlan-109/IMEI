@@ -50,6 +50,7 @@ class TrackerService : Service() {
     private var lastSent = 0L
     private var last: Location? = null
     private var backoff = 0L
+    @Volatile private var authFailed = false
 
     override fun onCreate() {
         super.onCreate()
@@ -86,6 +87,11 @@ class TrackerService : Service() {
         if (base.isBlank() || token.isBlank()) {
             stopSelf()
             return START_NOT_STICKY
+        }
+
+        if (intent?.hasExtra("token") == true && authFailed) {
+            authFailed = false
+            notifyRefresh()
         }
 
         Prefs.setRunning(this, true)
@@ -185,6 +191,7 @@ class TrackerService : Service() {
                 var sent = 0
                 for (line in batch) {
                     if (!postOnce(line)) {
+                        if (sent > 0) queue.dropFirst(sent)
                         backoff = if (backoff == 0L) 2000 else minOf(backoff * 2, 60000)
                         delay(backoff)
                         return
@@ -206,11 +213,32 @@ class TrackerService : Service() {
             .post(body.toRequestBody(JSON))
             .build()
         http.newCall(req).execute().use { r ->
-            // 4xx other than 429 is permanent: dropping beats retrying forever
-            r.isSuccessful || (r.code in 400..499 && r.code != 429)
+            when {
+                r.isSuccessful -> {
+                    if (authFailed) {
+                        authFailed = false
+                        notifyRefresh()
+                    }
+                    true
+                }
+                r.code == 401 -> {
+                    if (!authFailed) {
+                        authFailed = true
+                        notifyRefresh()
+                    }
+                    false
+                }
+                // 4xx other than 401/429 is permanent: dropping beats retrying forever
+                r.code in 400..499 && r.code != 429 -> true
+                else -> false
+            }
         }
     } catch (e: Exception) {
         false
+    }
+
+    private fun notifyRefresh() {
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, notification())
     }
 
     private fun notification(): Notification {
@@ -226,7 +254,7 @@ class TrackerService : Service() {
 
         return Notification.Builder(this, CHANNEL)
             .setContentTitle(getString(R.string.notif_title))
-            .setContentText(getString(R.string.notif_text))
+            .setContentText(getString(if (authFailed) R.string.need_token else R.string.notif_text))
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .setContentIntent(open)

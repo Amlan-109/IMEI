@@ -21,6 +21,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var baseUrl: EditText
     private lateinit var tokenField: EditText
     private lateinit var imeiField: EditText
+    private lateinit var note: TextView
     private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,13 +50,8 @@ class MainActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_NUMBER
         }
 
-        val detected = detectImei()
-        if (detected != null && imeiField.text.isNullOrBlank()) imeiField.setText(detected)
-
-        val note = TextView(this).apply {
-            text = if (detected != null) getString(R.string.imei_detected, detected)
-            else getString(R.string.imei_unavailable)
-        }
+        note = TextView(this)
+        refreshImei()
 
         val start = Button(this).apply {
             text = "Start"
@@ -84,6 +80,13 @@ class MainActivity : AppCompatActivity() {
         askForegroundPermissions()
 
         intent?.data?.getQueryParameter("t")?.let { tokenField.setText(it) }
+    }
+
+    private fun refreshImei() {
+        val detected = detectImei()
+        if (detected != null && imeiField.text.isNullOrBlank()) imeiField.setText(detected)
+        note.text = if (detected != null) getString(R.string.imei_detected, detected)
+        else getString(R.string.imei_unavailable)
     }
 
     /**
@@ -134,8 +137,12 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(code: Int, perms: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, perms, results)
         if (code == REQ_FG) {
-            val locationOk = results.all { it == PackageManager.PERMISSION_GRANTED }
-            if (locationOk) askBackground()
+            refreshImei()
+            val locOk = listOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ).all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+            if (locOk) askBackground()
             else status.text = getString(R.string.perm_denied)
         }
         if (code == REQ_BG && results.isNotEmpty() &&

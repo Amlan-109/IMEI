@@ -1,4 +1,4 @@
-﻿/* Trip replay. Token comes from the cookie; ?k= still works. */
+/* Trip replay. Token comes from the cookie; ?k= still works. */
 
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
@@ -21,6 +21,7 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
 let playLine = null;
 let cursor = 0;
 let playing = false;
+let timer = null;
 let points = [];
 
 const secs = (ms) => (ms / 1000).toFixed(0) + 's';
@@ -57,6 +58,7 @@ async function play(n, from, until) {
   if (playLine) playLine.remove();
   playLine = L.polyline([], { color: '#4f9dff', weight: 3 }).addTo(map);
   map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])).pad(0.2), { maxZoom: 17 });
+  clearTimeout(timer);
   playing = true;
   step();
 }
@@ -66,11 +68,15 @@ function step() {
   const p = points[cursor++];
   playLine.addLatLng([p.lat, p.lon]);
   $('#hud').textContent = `${new Date(p.ts).toLocaleTimeString()} · ±${Math.round(p.acc || 0)}m · ${p.src}`;
-  setTimeout(step, Math.min(400, Math.max(60, (points[cursor]?.ts ?? p.ts) - p.ts)));
+  timer = setTimeout(step, Math.min(400, Math.max(60, (points[cursor]?.ts ?? p.ts) - p.ts)));
 }
 
 $('#run').onclick = loadTrips;
-$('#pause').onclick = () => (playing = !playing) || (playing && step());
+$('#pause').onclick = () => {
+  playing = !playing;
+  clearTimeout(timer);
+  if (playing) step();
+};
 
 if (!id) $('#hud').textContent = 'no device id';
 else loadTrips();

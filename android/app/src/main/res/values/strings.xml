@@ -16,5 +16,6 @@
     <string name="imei_bad">IMEI fails the check digit, re-read the digits.</string>
     <string name="need_server">server and token required</string>
     <string name="need_scheme">server needs http:// or https://</string>
+    <string name="need_token">Device token rejected (401). Update token and restart.</string>
     <string name="running">running</string>
 </resources>

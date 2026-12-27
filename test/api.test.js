@@ -112,11 +112,19 @@ test('clamps battery and speed', async () => {
 });
 
 test('holds a weak fix while a good one is fresh', async () => {
-  const dev = await newDevice();
+  const dev = await newDevice({ label: 'locate-hold', msisdn: '+15550001234' });
   await ping(dev.token, { lat: 1, lon: 1, acc: 10, src: 'gps' });
   const r = await ping(dev.token, { lat: 2, lon: 2, acc: 900, src: 'net' });
   assert.equal((await r.json()).held !== undefined, true);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM pings WHERE device_id = ?').get(dev.id).n, 1);
+
+  const loc = await fetch(`${base}/api/devices/${dev.id}/locate`, dash({ method: 'POST' }));
+  assert.equal(loc.status, 200);
+  const locJson = await loc.json();
+  assert.equal(locJson.held, true);
+  assert.equal(locJson.lat, 1);
+  assert.equal(locJson.lon, 1);
+  assert.equal(locJson.acc, 10);
 });
 
 test('a coarse fix does not flap a fence', async () => {

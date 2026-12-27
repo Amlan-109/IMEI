@@ -1,4 +1,4 @@
-﻿/* Dashboard. Leaflet is global. The token lives in a cookie after first load. */
+/* Dashboard. Leaflet is global. The token lives in a cookie after first load. */
 
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
@@ -165,7 +165,7 @@ $('#netfix').onclick = async () => {
   const j = await r.json();
   btn.disabled = false;
   if (!r.ok) return ($('#netmsg').textContent = j.error || 'failed');
-  $('#netmsg').textContent = `cell fix ±${Math.round(j.acc)}m in ${j.ms}ms${j.cached ? ' (cached cell)' : ''}`;
+  $('#netmsg').textContent = `cell fix ±${Math.round(j.acc)}m in ${j.ms}ms${j.cached ? ' (cached cell)' : ''}${j.held ? ' (held — recent GPS)' : ''}`;
   push(j, true);
   map.setView([j.lat, j.lon], 14);
 };

@@ -318,6 +318,12 @@ export function createApp(dashToken) {
         cell: fix.cell,
       });
       logEvent(dev.id, 'netfix', { lat: fix.lat, lon: fix.lon, acc: fix.acc, cell: fix.cell });
+      if (out.held) {
+        const last = db
+          .prepare('SELECT id, ts, lat, lon, acc, speed, batt, src FROM pings WHERE device_id = ? ORDER BY ts DESC LIMIT 1')
+          .get(dev.id);
+        return res.json({ ...last, held: true, cached: fix.cached, ms: fix.ms, provider: fix.cell.provider, cell: fix.cell });
+      }
       res.json({ ...out.ping, cached: fix.cached, ms: fix.ms, provider: fix.cell.provider, cell: fix.cell });
     } catch (e) {
       logEvent(dev.id, 'neterr', { error: String(e?.message || e) });
@@ -448,7 +454,7 @@ export function createApp(dashToken) {
     if (res.headersSent) return next(err);
     const code = err.code === 400 ? 400 : err.status || 500;
     if (code >= 500) console.error(err);
-    res.status(code).json({ error: err.expose || code < 500 ? String(err.message) : 'internal error' });
+    res.status(code).json({ error: (err.expose || code < 500) ? String(err.message) : 'internal error' });
   });
 
   return app;
