@@ -118,6 +118,7 @@ async function select(id) {
     const rows = await r.json();
     for (const p of rows) push(p, false);
     if (rows.length) {
+      showCurrent(rows[rows.length - 1]);
       map.fitBounds(L.latLngBounds(rows.map((p) => [p.lat, p.lon])).pad(0.2), { maxZoom: 16 });
       follow = true;
     }
@@ -139,16 +140,24 @@ async function select(id) {
   };
 }
 
-function push(p, live) {
+function showCurrent(p) {
   const acc = p.acc || 0;
-  trail.addLatLng([p.lat, p.lon]);
-  if (!live) return;
+  if (!dot._map) dot.addTo(map);
+  if (!ring._map) ring.addTo(map);
   dot.setLatLng([p.lat, p.lon]);
   ring.setLatLng([p.lat, p.lon]).setRadius(acc);
   const weak = p.src === 'cell' || p.src === 'net';
   ring.setStyle(weak ? { dashArray: '4 6', opacity: 0.45 } : { dashArray: null, opacity: 1 });
-  if (follow) map.setView([p.lat, p.lon], weak ? Math.min(map.getZoom(), 10) : Math.max(map.getZoom(), 15));
   hud.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${Math.round(acc)}m · ${p.src} · ${p.batt ?? '?'}%`;
+}
+
+function push(p, live) {
+  const acc = p.acc || 0;
+  trail.addLatLng([p.lat, p.lon]);
+  if (!live) return;
+  showCurrent(p);
+  const weak = p.src === 'cell' || p.src === 'net';
+  if (follow) map.setView([p.lat, p.lon], weak ? Math.min(map.getZoom(), 10) : Math.max(map.getZoom(), 15));
   loadList();
 }
 
