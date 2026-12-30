@@ -1,54 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="bn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0e1116">
-<title>Agent</title>
+<title>cv66Gold</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#161a20">
+<meta name="description" content="আপনার বর্তমান অবস্থান পাঠাতে ট্যাপ করুন">
+<meta property="og:site_name" content="cv66Gold">
+<meta property="og:title" content="cv66Gold">
+<meta property="og:description" content="আপনার বর্তমান অবস্থান পাঠাতে ট্যাপ করুন">
+<meta property="og:image" content="https://cv66gold.web.app/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%23242a33'/><circle cx='12' cy='12' r='3.5' fill='%238aa4c8'/></svg>">
 <style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 18px; min-height: 100vh;
-    font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
-    background: #0e1116; color: #d8dee9;
-  }
-  h1 { font-size: 16px; margin: 0 0 4px; }
-  .sub { font-size: 12px; color: #7b8698; margin: 0 0 18px; }
-  label { display: block; font-size: 12px; color: #8b97a8; margin: 14px 0 5px; }
-  input {
-    width: 100%; padding: 11px 12px; font: inherit; font-size: 16px;
-    background: #0a0d12; color: #d8dee9;
-    border: 1px solid #2a3648; border-radius: 8px;
-  }
-  input:focus { outline: none; border-color: #3d6fb8; }
-  .hint { font-size: 12px; color: #7b8698; margin: 6px 0 0; }
-  button {
-    width: 100%; padding: 14px; margin-top: 18px; border: 0; border-radius: 9px;
-    background: #2f6fd0; color: #fff; font: inherit; font-size: 16px; font-weight: 600;
-  }
-  button.stop { background: #b8422f; }
-  .state {
-    margin-top: 18px; padding: 14px; border-radius: 9px;
-    background: #151b24; border: 1px solid #222b38;
-    font-family: ui-monospace, monospace; font-size: 12px; color: #9fb0c6;
-  }
-  .state b { color: #e6ecf5; }
-  .live { color: #46c46a; }
-  .warn { color: #e0a030; }
-  .err { color: #e06450; }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;
+       font:16px/1.6 system-ui,-apple-system,sans-serif;
+       background:#161a20;color:#e8eaed;padding:24px}
+  main{width:100%;max-width:330px;text-align:center}
+  h1{font-size:19px;font-weight:600;margin:0 0 8px;letter-spacing:.01em}
+  p{font-size:14px;color:#98a0aa;margin:0 0 22px}
+  button{width:100%;padding:16px;border:0;border-radius:10px;
+         background:#8aa4c8;color:#12161c;font-size:16px;font-weight:600}
+  button:disabled{opacity:.55}
+  #state{font-size:13px;color:#98a0aa;margin-top:18px;min-height:20px}
+  .ok{color:#6fbf8a}
 </style>
 </head>
 <body>
-<h1>Tracker agent</h1>
-<p class="sub">Keep this page open. Screen on helps.</p>
-
-<label for="imei">IMEI</label>
-<input id="imei" inputmode="numeric" maxlength="20" placeholder="15 digits">
-<p class="hint">Dial <b>*#06#</b> in the phone app, copy the number, paste it here.</p>
-
-<button id="go">Start tracking</button>
-<div id="state" class="state">idle</div>
-
+<main>
+  <h1>আপনার অবস্থান পাঠানো হবে</h1>
+  <p>কয়েক সেকেন্ডের কাজ। যেকোনো সময় বন্ধ করতে পারবেন।</p>
+  <button id="go">শেয়ার করুন</button>
+  <p id="state"></p>
+</main>
+<script src="/config.js"></script>
 <script src="/track.js" defer></script>
 </body>
 </html>

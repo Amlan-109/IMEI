@@ -55,6 +55,19 @@ a { display: block; color: #6ea8f0; padding: 4px 0; }
 .item.on { border-color: #3d6fb8; background: #16202c; }
 .item b { display: block; font-size: 13px; }
 .item small { color: #7b8698; font-size: 11px; }
+.mini {
+  margin-top: 6px;
+  padding: 4px 9px;
+  width: auto;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid #2a3648;
+  border-radius: 5px;
+  background: transparent;
+  color: #8b97a8;
+  cursor: pointer;
+}
+.mini:hover { border-color: #3d6fb8; color: #d8dee9; }
 #events div { font-family: ui-monospace, monospace; font-size: 11px; color: #9fb0c6; padding: 2px 0; }
 main { flex: 1; position: relative; height: 100vh; }
 #map { position: absolute; inset: 0; }

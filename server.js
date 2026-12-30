@@ -6,6 +6,7 @@ import { status as netStatus } from './lib/netlocate.js';
 import { createApp, resolveDashToken, startHeartbeat } from './app.js';
 
 const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '127.0.0.1';
 
 init();
 
@@ -49,7 +50,7 @@ function shutdown(sig) {
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   const s = netStatus();
   console.log(`\n  dashboard:  http://localhost:${PORT}/?k=${DASH}`);
   console.log(`  tac rows:   ${tableSize()}`);
