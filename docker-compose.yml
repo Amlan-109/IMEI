@@ -9,6 +9,7 @@ services:
     environment:
       DB_FILE: /data/tracker.db
       TRUST_PROXY: "1"
+      HOST: 0.0.0.0
     volumes:
       - tracker-data:/data
 

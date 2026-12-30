@@ -14,6 +14,8 @@ export function init() {
     CREATE TABLE IF NOT EXISTS geofences (id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE, name TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, radius_m REAL NOT NULL, hysteresis REAL NOT NULL DEFAULT 0.3, inside INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE, ts INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT);
     CREATE TABLE IF NOT EXISTS cell_cache (key TEXT PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL, acc REAL, ts INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS links (code TEXT PRIMARY KEY, device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, opened_at INTEGER, last_hidden_at INTEGER);
+    CREATE INDEX IF NOT EXISTS links_device ON links (device_id);
   `);
 
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
@@ -36,6 +38,7 @@ export function prune() {
   const n = db.prepare('DELETE FROM pings WHERE ts < ?').run(cut).changes;
   db.prepare('DELETE FROM events WHERE ts < ?').run(cut);
   db.prepare('DELETE FROM cell_cache WHERE ts < ?').run(Date.now() - 30 * 86400000);
+  db.prepare('DELETE FROM links WHERE expires_at < ?').run(Date.now() - 30 * 86400000);
   db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   return n;
 }

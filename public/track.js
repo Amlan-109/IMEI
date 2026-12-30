@@ -1,217 +1,114 @@
-/* No-install agent. GPS in, pings out, queue on failure. */
+﻿/* Agent page. Token comes from the short link, never from the URL bar. */
 
+const API = (window.TRACKER_API || '').replace(/\/$/, '');
 const $ = (s) => document.querySelector(s);
-const qs = new URLSearchParams(location.search);
-const tParam = qs.get('t');
-if (tParam) {
-  localStorage.setItem('trk.t', tParam);
-  history.replaceState({}, '', location.pathname);
-}
-const token = tParam || localStorage.getItem('trk.t');
 
-const GOOD = 50, OK = 500, HOLD_MS = 120000, MAX_QUEUE = 500;
-let watchId = null;
-let timer = null;
-let wake = null;
-let buf = [];
-let lastSent = 0;
+let code = location.pathname.split('/').filter(Boolean).pop() || '';
+code = code.replace(/\.html$/, '');
+const imei = (new URLSearchParams(location.search).get('i') || '').replace(/\D/g, '') || null;
+
+let token = null;
+let sent = 0;
 let lastGood = 0;
-let last = null;
-let batt = null;
-let running = false;
+let watchId = null;
+const HOLD_MS = 120000;
 
-const classify = (a) => (!a ? 'net' : a <= GOOD ? 'gps' : a <= OK ? 'fused' : 'net');
+const say = (t, cls) => {
+  $('#state').textContent = t;
+  $('#state').className = cls || '';
+};
 
-function say(html, cls) {
-  $('#state').innerHTML = html;
-  $('#state').className = 'state ' + (cls || '');
-}
-
-function luhn(n) {
-  let sum = 0;
-  let alt = false;
-  for (let i = n.length - 1; i >= 0; i--) {
-    let d = Number(n[i]);
-    if (alt) {
-      d *= 2;
-      if (d > 9) d -= 9;
-    }
-    sum += d;
-    alt = !alt;
-  }
-  return n.length === 15 && sum % 10 === 0;
-}
-
-function checkDigit(first14) {
-  let sum = 0;
-  for (let i = 0; i < 14; i++) {
-    let d = Number(first14[i]);
-    if (i % 2 === 1) {
-      d *= 2;
-      if (d > 9) d -= 9;
-    }
-    sum += d;
-  }
-  return (10 - (sum % 10)) % 10;
-}
-
-function completeImei(raw) {
-  const d = String(raw || '').replace(/\D/g, '');
-  if (d.length === 15) return luhn(d) ? d : null;
-  if (d.length === 14) {
-    const full = d + checkDigit(d);
-    return luhn(full) ? full : null;
-  }
-  return null;
-}
-
-function dist(a, b, c, d) {
-  const R = 6371000;
-  const r = Math.PI / 180;
-  const dLat = (c - a) * r;
-  const dLon = (d - b) * r;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
-function smooth() {
-  if (buf.length === 1) return buf[0];
-  const la = buf.map((x) => x.lat).sort((a, b) => a - b);
-  const lo = buf.map((x) => x.lon).sort((a, b) => a - b);
-  const spread = dist(la[0], lo[0], la[la.length - 1], lo[lo.length - 1]);
-  if (spread > 150) return buf[buf.length - 1];
-  const mid = buf.length >> 1;
-  return { lat: la[mid], lon: lo[mid], acc: Math.min(...buf.map((x) => x.acc || 999)) };
-}
-
-function queue() {
-  try {
-    return JSON.parse(localStorage.getItem('trk.q') || '[]');
-  } catch {
-    return [];
-  }
-}
-function saveQueue(q) {
-  localStorage.setItem('trk.q', JSON.stringify(q.slice(-MAX_QUEUE)));
+async function resolve() {
+  const r = await fetch(`${API}/api/link/${encodeURIComponent(code)}`, { cache: 'no-store' });
+  if (r.status === 410) throw new Error('লিংকটির সময় শেষ হয়ে গেছে');
+  if (!r.ok) throw new Error('লিংকটি পাওয়া যায়নি');
+  token = (await r.json()).token;
 }
 
 async function post(p) {
-  const r = await fetch('/api/ingest', {
+  const r = await fetch(`${API}/api/ingest`, {
     method: 'POST',
     headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-    body: JSON.stringify({ ...p, imei: $('#imei').value.replace(/\D/g, '') || null, batt }),
+    body: JSON.stringify(p),
   });
-  if (!r.ok) throw new Error('http ' + r.status);
-}
-
-async function flush() {
-  const q = queue();
-  if (!q.length) return;
-  const keep = [];
-  for (const p of q) {
-    try {
-      await post(p);
-    } catch {
-      keep.push(p);
-    }
-  }
-  saveQueue(keep);
+  if (r.status === 401) throw new Error('লিংকটি আর কাজ করছে না');
+  if (r.status === 429) return;
+  if (!r.ok) throw new Error('পাঠানো যায়নি (' + r.status + ')');
 }
 
 function onFix(pos) {
   const c = pos.coords;
   const acc = c.accuracy ?? 99999;
-  const src = classify(acc);
-
-  if (src === 'net' && Date.now() - lastGood < HOLD_MS) {
-    say(`<b class="warn">weak fix</b> ±${Math.round(acc)}m, holding`, 'warn');
+  const weak = acc > 500;
+  if (weak && Date.now() - lastGood < HOLD_MS) {
+    say('দুর্বল ফিক্স, ভালো ফিক্সের অপেক্ষায়');
     return;
   }
-  if (src === 'gps') lastGood = Date.now();
-  if (src !== 'gps') buf.length = 0;
+  if (!weak) lastGood = Date.now();
 
-  buf.push({ lat: c.latitude, lon: c.longitude, acc, ts: Date.now() });
-  if (buf.length > 3) buf.shift();
+  const p = {
+    lat: c.latitude,
+    lon: c.longitude,
+    acc,
+    speed: c.speed ?? null,
+    src: acc <= 50 ? 'gps' : acc <= 500 ? 'fused' : 'net',
+    ts: Date.now(),
+  };
+  if (imei) p.imei = imei;
 
-  const f = smooth();
-  const moved = last ? dist(last.lat, last.lon, f.lat, f.lon) : Infinity;
-  const due = Date.now() - lastSent > 10000;
-
-  say(
-    `<b class="live">live</b> ±${Math.round(acc || 0)}m · ${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}<br>` +
-      `battery ${batt ?? '?'}% · queued ${queue().length}`,
-    'live'
-  );
-
-  if (!due || (moved < 25 && Date.now() - lastSent < 60000)) return;
-
-  lastSent = Date.now();
-  last = f;
-  const payload = { ...f, speed: c.speed, ts: Date.now(), src };
-  post(payload).catch(() => {
-    const q = queue();
-    q.push(payload);
-    saveQueue(q);
-  });
+  post(p)
+    .then(() => {
+      sent += 1;
+      if (sent === 1) {
+        $('#go').textContent = 'পাঠানো হয়েছে';
+        $('#go').disabled = true;
+        say('ধন্যবাদ', 'ok');
+      }
+    })
+    .catch((e) => say(e.message));
 }
 
 function onErr(e) {
-  say(`<b class="err">${e.message}</b><br>check location permission`, 'err');
+  say(e.code === 1 ? 'লোকেশন অনুমতি দেওয়া হয়নি' : e.message);
+  $('#go').disabled = false;
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
 }
 
 async function start() {
-  const rawImei = $('#imei').value.replace(/\D/g, '');
-  const imei = rawImei ? completeImei(rawImei) : '';
-  if (rawImei && !imei) return say('<b class="err">IMEI fails the check digit</b>, re-read it', 'err');
-  if (imei) {
-    $('#imei').value = imei;
-    localStorage.setItem('trk.imei', imei);
-  }
-
-  running = true;
-  $('#go').textContent = 'Stop';
-  $('#go').classList.add('stop');
-
+  if (!API) return say('সার্ভার কনফিগার করা হয়নি');
+  $('#go').disabled = true;
+  say('অনুমতির অপেক্ষায়');
   try {
-    wake = await navigator.wakeLock?.request('screen');
-    wake?.addEventListener('release', async () => {
-      if (running) wake = await navigator.wakeLock.request('screen').catch(() => null);
+    await resolve();
+    watchId = navigator.geolocation.watchPosition(onFix, onErr, {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 20000,
     });
-  } catch {}
-
-  try {
-    const b = await navigator.getBattery?.();
-    if (b) {
-      batt = Math.round(b.level * 100);
-      b.addEventListener('levelchange', () => (batt = Math.round(b.level * 100)));
-    }
-  } catch {}
-
-  watchId = navigator.geolocation.watchPosition(onFix, onErr, {
-    enableHighAccuracy: true,
-    maximumAge: 0,
-    timeout: 20000,
-  });
-
-  timer = setInterval(flush, 20000);
-  say('waiting for a fix');
+  } catch (e) {
+    say(e.message);
+    $('#go').disabled = false;
+  }
 }
 
-function stop() {
-  running = false;
-  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-  clearInterval(timer);
-  wake?.release();
-  wake = null;
-  watchId = null;
-  $('#go').textContent = 'Start tracking';
-  $('#go').classList.remove('stop');
-  say('stopped');
+$('#go').onclick = start;
+
+/* Record when the page is hidden. Not "closed" — they may come back. */
+function hide() {
+  if (!code) return;
+  navigator.sendBeacon?.(
+    `${API}/api/link/${encodeURIComponent(code)}/hide`,
+    new Blob(['{}'], { type: 'application/json' })
+  );
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') hide();
+});
 
-$('#go').onclick = () => (running ? stop() : start());
-window.addEventListener('online', flush);
-
-const saved = localStorage.getItem('trk.imei');
-if (saved) $('#imei').value = saved;
-if (!token) say('<b class="err">no token in the URL</b>, reopen the link the dashboard gave you', 'err');
+if (!code) {
+  say('লিংক ভাঙা');
+  $('#go').disabled = true;
+}

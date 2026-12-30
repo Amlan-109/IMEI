@@ -2,54 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>IMEI Tracker</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/style.css">
+<title>cv66Gold</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="/dash.html">
+<meta http-equiv="refresh" content="0;url=/dash.html">
+<script>location.replace('/dash.html' + location.search);</script>
 </head>
-<body>
-<aside id="side">
-  <h1>IMEI Tracker</h1>
-
-  <section>
-    <input id="label" placeholder="label" maxlength="60">
-    <input id="imei" placeholder="IMEI, 15 digits (optional)" inputmode="numeric" maxlength="20">
-    <input id="msisdn" placeholder="MSISDN, +15551234567 (optional)" inputmode="tel">
-    <button id="add">Add device</button>
-    <p id="addmsg" class="hint"></p>
-  </section>
-
-  <section id="list"></section>
-
-  <section>
-    <button id="netfix">Network locate</button>
-    <p id="netmsg" class="hint"></p>
-  </section>
-
-  <section>
-    <input id="fname" placeholder="fence name" maxlength="40">
-    <label class="hint" for="fradius">radius, metres</label>
-    <input id="fradius" type="number" value="300" min="50" step="50">
-    <button id="fadd">Save fence at map click</button>
-  </section>
-
-  <section>
-    <a id="history" href="#">History and trips</a>
-    <a id="export" href="#">Export CSV</a>
-  </section>
-
-  <section>
-    <h2>Events</h2>
-    <div id="events"></div>
-  </section>
-</aside>
-
-<main>
-  <div id="map"></div>
-  <div id="hud">pick a device</div>
-</main>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/app.js" defer></script>
-</body>
+<body></body>
 </html>
